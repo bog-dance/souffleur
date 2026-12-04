@@ -1,6 +1,10 @@
 import ArgumentParser
+import Foundation
 
-let soflVersion = "1.7.5"
+let soflVersion = "1.7.6"
+
+// launchd points stdout at a file, which is block-buffered: log lines showed up minutes late.
+setvbuf(stdout, nil, _IOLBF, 0)
 
 // Use ParsableCommand (not Async) so `service start` executes on main thread
 struct Sofl: ParsableCommand {

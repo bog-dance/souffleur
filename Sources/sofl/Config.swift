@@ -62,6 +62,8 @@ struct BeepConfig {
     var volume: Double = 0.3
     /// A system sound name ("Tink" -> /System/Library/Sounds/Tink.aiff) or a file path; empty = built-in tone.
     var sound: String = ""
+    /// Played instead when F3 is pressed while the model is still loading.
+    var loadingSound: String = "Funk"
 }
 
 struct PostProcessConfig {
@@ -164,6 +166,7 @@ struct Config {
                 if let v = beep["enabled"]?.bool { config.beep.enabled = v }
                 if let v = beep["volume"]?.double { config.beep.volume = min(max(v, 0), 1) }
                 if let v = beep["sound"]?.string { config.beep.sound = v }
+                if let v = beep["loading_sound"]?.string { config.beep.loadingSound = v }
             }
 
             if let pp = table["postprocess"]?.table {

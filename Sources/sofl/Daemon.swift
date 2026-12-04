@@ -12,6 +12,7 @@ class Daemon: @unchecked Sendable {
     var menuBar: MenuBarController?
     var overlay: OverlayController?
     var beep: Beep?
+    var loadingBeep: Beep?
     /// Main-thread only. The utterance whose text may still be pasted; Escape clears it.
     private var pendingJob: Int?
     private var lastJob = 0
@@ -73,6 +74,7 @@ class Daemon: @unchecked Sendable {
         }
         if config.beep.enabled {
             beep = Beep(volume: config.beep.volume, sound: config.beep.sound)
+            loadingBeep = Beep(volume: config.beep.volume, sound: config.beep.loadingSound)
         }
         menuBar = MenuBarController(stateManager: stateManager, onQuit: { [weak self] in
             self?.stop()
@@ -85,13 +87,20 @@ class Daemon: @unchecked Sendable {
         setAppIcon()
         print("Ready.")
 
-        for (alias, backend) in transcriberMap where !backend.isReady {
-            log("Eager-loading \(alias) model in background...")
-            Task.detached {
-                do {
-                    try await backend.ensureModel()
-                } catch {
-                    print("Failed to load \(alias) model: \(error)")
+        let pending = transcriberMap.filter { !$0.value.isReady }
+        if !pending.isEmpty {
+            stateManager.transition(to: .loading)
+            Task.detached { [stateManager] in
+                for (alias, backend) in pending {
+                    print("Loading \(alias) model in background...")
+                    do {
+                        try await backend.ensureModel()
+                    } catch {
+                        print("Failed to load \(alias) model: \(error)")
+                    }
+                }
+                DispatchQueue.main.async {
+                    if stateManager.state == .loading { stateManager.transition(to: .idle) }
                 }
             }
         }
@@ -101,6 +110,12 @@ class Daemon: @unchecked Sendable {
 
     private func onHotkeyPress(_ entry: HotkeyEntry) {
         guard let recorder = recorder else { return }
+        // No recording while the model loads: the audio would only queue another load.
+        if let backend = transcriber(for: entry), !backend.isReady {
+            log("Model still loading, ignoring [\(entry.name)]")
+            loadingBeep?.play()
+            return
+        }
         log("Recording... [\(entry.name)]")
         beep?.play()
         stateManager.transition(to: .recording)
@@ -248,6 +263,10 @@ class Daemon: @unchecked Sendable {
     }
 
     private func onToggleStart(_ entry: HotkeyEntry) {
+        guard recorder?.isRecording == true else {
+            hotkeyListener?.resetToggle()
+            return
+        }
         log("Toggle mode: recording... tap again to stop [\(entry.name)]")
     }
 

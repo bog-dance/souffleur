@@ -76,6 +76,7 @@ enabled = true
 enabled = false
 volume = 0.3
 sound = ""        # "Tink" = /System/Library/Sounds/Tink.aiff, or a file path; empty = built-in tone
+loading_sound = "Funk"  # F3 while the model is still loading
 ```
 
 ## Models

@@ -11,6 +11,8 @@ class Transcriber: @unchecked Sendable, TranscriberBackend {
     private var models: AsrModels?
     private var ctcModels: CtcModels?
     private var isLoaded = false
+    private var loadTask: Task<Void, Error>?
+    private let loadLock = NSLock()
 
     init(alias: String, modelName: String, language: String = "uk", vocabulary: VocabularyConfig = VocabularyConfig()) {
         self.engineName = alias
@@ -19,8 +21,25 @@ class Transcriber: @unchecked Sendable, TranscriberBackend {
         self.vocabulary = vocabulary
     }
 
+    /// Single-flight: every caller awaits the same load. Parallel loads compile the same
+    /// models for the Neural Engine at once, which turned a 30 s cold start into minutes.
     func ensureModel() async throws {
         guard !isLoaded else { return }
+        loadLock.lock()
+        let task = loadTask ?? Task { try await self.loadModel() }
+        loadTask = task
+        loadLock.unlock()
+        do {
+            try await task.value
+        } catch {
+            loadLock.lock()
+            loadTask = nil
+            loadLock.unlock()
+            throw error
+        }
+    }
+
+    private func loadModel() async throws {
         print("Loading model: \(model.rawValue) (CoreML)...")
 
         let models: AsrModels

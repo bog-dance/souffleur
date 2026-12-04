@@ -81,34 +81,7 @@ struct Service: ParsableCommand {
             }
             watcher.start()
 
-            // Eager-load the first transcriber (blocking) so it's ready immediately
-            let firstAlias = config.hotkey.entries.first!.stt
-            if let first = transcribers[firstAlias] {
-                print("Loading \(firstAlias) model...")
-                let semaphore = DispatchSemaphore(value: 0)
-                var loadError: Error?
-
-                DispatchQueue.global(qos: .userInitiated).async {
-                    let runLoop = CFRunLoopGetCurrent()
-                    Task {
-                        do {
-                            try await first.ensureModel()
-                        } catch {
-                            loadError = error
-                        }
-                        CFRunLoopStop(runLoop!)
-                    }
-                    CFRunLoopRun()
-                    semaphore.signal()
-                }
-                semaphore.wait()
-
-                if let error = loadError {
-                    print("Failed to load \(firstAlias) model: \(error)")
-                    throw ExitCode.failure
-                }
-                print("\(firstAlias) model loaded.")
-            }
+            // Models load in the background (Daemon.run); F3 before that plays the loading sound.
 
             let daemon = Daemon(config: config, transcribers: transcribers, debug: debug)
             daemon.run()
@@ -306,6 +279,7 @@ struct ShowConfig: ParsableCommand {
         print("enabled = \(config.beep.enabled)")
         print("volume = \(config.beep.volume)")
         print("sound = \"\(config.beep.sound)\"")
+        print("loading_sound = \"\(config.beep.loadingSound)\"")
         print("")
         print("[postprocess]")
         print("enabled = \(config.postprocess.enabled)")
