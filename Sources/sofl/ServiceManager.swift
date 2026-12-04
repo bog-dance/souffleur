@@ -32,14 +32,15 @@ enum ServiceManager {
         }
     }
 
-    /// Plists from 1.7.1 and earlier start the Homebrew symlink. launchd keeps the job it
-    /// loaded, so after rewriting the plist the job is reloaded from a helper in its own
+    /// Without ProcessType=Interactive launchd clamps the agent to utility QoS and F3 reaches
+    /// it with a noticeable lag. Plists from 1.7.1 and earlier start the Homebrew symlink.
+    /// launchd keeps the job it loaded, so after rewriting the plist the job is reloaded from a helper in its own
     /// session: launchd kills the job's process group on bootout, and the helper must
     /// outlive it to bootstrap the new definition.
     static func pointAtStableCopy() {
         let program = StableBinary.binary.path
         guard let current = try? String(contentsOfFile: plistPath, encoding: .utf8),
-              !current.contains("<string>\(program)</string>") else { return }
+              !current.contains("<string>\(program)</string>") || !current.contains("<key>ProcessType</key>") else { return }
         do {
             try plist(program: program).write(toFile: plistPath, atomically: true, encoding: .utf8)
         } catch {
@@ -82,6 +83,8 @@ enum ServiceManager {
             <true/>
             <key>KeepAlive</key>
             <true/>
+            <key>ProcessType</key>
+            <string>Interactive</string>
             <key>StandardOutPath</key>
             <string>\(logDir)/stdout.log</string>
             <key>StandardErrorPath</key>
