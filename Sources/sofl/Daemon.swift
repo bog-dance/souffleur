@@ -72,7 +72,7 @@ class Daemon: @unchecked Sendable {
             overlay = OverlayController(stateManager: stateManager)
         }
         if config.beep.enabled {
-            beep = Beep(volume: config.beep.volume)
+            beep = Beep(volume: config.beep.volume, sound: config.beep.sound)
         }
         menuBar = MenuBarController(stateManager: stateManager, onQuit: { [weak self] in
             self?.stop()

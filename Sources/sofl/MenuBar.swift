@@ -27,7 +27,7 @@ class MenuBarController {
         }
 
         let menu = NSMenu()
-        menu.addItem(withTitle: "Souffleur v1.3.2", action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: "Souffleur v\(soflVersion)", action: nil, keyEquivalent: "")
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")

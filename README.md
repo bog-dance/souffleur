@@ -72,9 +72,10 @@ auto_paste = true
 [overlay]
 enabled = true
 
-[beep]            # short tone when recording starts
+[beep]            # short sound when recording starts
 enabled = false
 volume = 0.3
+sound = ""        # "Tink" = /System/Library/Sounds/Tink.aiff, or a file path; empty = built-in tone
 ```
 
 ## Models

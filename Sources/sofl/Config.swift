@@ -60,6 +60,8 @@ struct OverlayConfig {
 struct BeepConfig {
     var enabled: Bool = false
     var volume: Double = 0.3
+    /// A system sound name ("Tink" -> /System/Library/Sounds/Tink.aiff) or a file path; empty = built-in tone.
+    var sound: String = ""
 }
 
 struct PostProcessConfig {
@@ -161,6 +163,7 @@ struct Config {
             if let beep = table["beep"]?.table {
                 if let v = beep["enabled"]?.bool { config.beep.enabled = v }
                 if let v = beep["volume"]?.double { config.beep.volume = min(max(v, 0), 1) }
+                if let v = beep["sound"]?.string { config.beep.sound = v }
             }
 
             if let pp = table["postprocess"]?.table {

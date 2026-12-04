@@ -305,6 +305,7 @@ struct ShowConfig: ParsableCommand {
         print("[beep]")
         print("enabled = \(config.beep.enabled)")
         print("volume = \(config.beep.volume)")
+        print("sound = \"\(config.beep.sound)\"")
         print("")
         print("[postprocess]")
         print("enabled = \(config.postprocess.enabled)")

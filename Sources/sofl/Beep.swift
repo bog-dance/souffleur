@@ -1,12 +1,17 @@
 import AVFoundation
 
-/// A short click-like tone when recording starts. Synthesized in memory and preloaded,
-/// so play() costs nothing on the hotkey path.
+/// A short sound when recording starts: a sound file from `[beep] sound` or a built-in tone.
+/// Preloaded, so play() costs nothing on the hotkey path.
 final class Beep {
     private let player: AVAudioPlayer?
 
-    init(volume: Double) {
-        player = try? AVAudioPlayer(data: Self.wav())
+    init(volume: Double, sound: String) {
+        if let url = Self.resolve(sound), let file = try? AVAudioPlayer(contentsOf: url) {
+            player = file
+        } else {
+            if !sound.isEmpty { print("Beep sound not found: \(sound), using the built-in tone") }
+            player = try? AVAudioPlayer(data: Self.wav())
+        }
         player?.volume = Float(volume)
         player?.prepareToPlay()
     }
@@ -15,6 +20,22 @@ final class Beep {
         guard let player else { return }
         player.currentTime = 0
         player.play()
+    }
+
+    private static func resolve(_ sound: String) -> URL? {
+        guard !sound.isEmpty else { return nil }
+        let fm = FileManager.default
+        if sound.contains("/") {
+            let path = (sound as NSString).expandingTildeInPath
+            return fm.fileExists(atPath: path) ? URL(fileURLWithPath: path) : nil
+        }
+        for dir in [NSHomeDirectory() + "/Library/Sounds", "/System/Library/Sounds"] {
+            for ext in ["aiff", "aif", "caf", "wav", "m4a"] {
+                let path = "\(dir)/\(sound).\(ext)"
+                if fm.fileExists(atPath: path) { return URL(fileURLWithPath: path) }
+            }
+        }
+        return nil
     }
 
     private static func wav(frequency: Double = 1800, duration: Double = 0.04, rate: Int = 44100) -> Data {
