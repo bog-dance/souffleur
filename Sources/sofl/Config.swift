@@ -57,6 +57,11 @@ struct OverlayConfig {
     var enabled: Bool = true
 }
 
+struct BeepConfig {
+    var enabled: Bool = false
+    var volume: Double = 0.3
+}
+
 struct PostProcessConfig {
     var enabled: Bool = false
     var ollamaUrl: String = "http://localhost:11434"
@@ -76,6 +81,7 @@ struct Config {
     var vocabulary = VocabularyConfig()
     var output = OutputConfig()
     var overlay = OverlayConfig()
+    var beep = BeepConfig()
     var postprocess = PostProcessConfig()
 
     static var configDirectory: String {
@@ -150,6 +156,11 @@ struct Config {
 
             if let overlay = table["overlay"]?.table {
                 if let v = overlay["enabled"]?.bool { config.overlay.enabled = v }
+            }
+
+            if let beep = table["beep"]?.table {
+                if let v = beep["enabled"]?.bool { config.beep.enabled = v }
+                if let v = beep["volume"]?.double { config.beep.volume = min(max(v, 0), 1) }
             }
 
             if let pp = table["postprocess"]?.table {

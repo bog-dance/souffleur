@@ -11,6 +11,7 @@ class Daemon: @unchecked Sendable {
     var hotkeyListener: HotkeyListener?
     var menuBar: MenuBarController?
     var overlay: OverlayController?
+    var beep: Beep?
     /// Main-thread only. The utterance whose text may still be pasted; Escape clears it.
     private var pendingJob: Int?
     private var lastJob = 0
@@ -70,6 +71,9 @@ class Daemon: @unchecked Sendable {
         if config.overlay.enabled {
             overlay = OverlayController(stateManager: stateManager)
         }
+        if config.beep.enabled {
+            beep = Beep(volume: config.beep.volume)
+        }
         menuBar = MenuBarController(stateManager: stateManager, onQuit: { [weak self] in
             self?.stop()
             // Boot the launchd job out so KeepAlive doesn't relaunch us a second later.
@@ -98,6 +102,7 @@ class Daemon: @unchecked Sendable {
     private func onHotkeyPress(_ entry: HotkeyEntry) {
         guard let recorder = recorder else { return }
         log("Recording... [\(entry.name)]")
+        beep?.play()
         stateManager.transition(to: .recording)
         recorder.start()
     }

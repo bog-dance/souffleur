@@ -71,6 +71,10 @@ auto_paste = true
 
 [overlay]
 enabled = true
+
+[beep]            # short tone when recording starts
+enabled = false
+volume = 0.3
 ```
 
 ## Models

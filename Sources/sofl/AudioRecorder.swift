@@ -14,24 +14,37 @@ class AudioRecorder {
     private var audioBuffer: [Float] = []
     private var bufferLock = NSLock()
     private var _isRecording = false
+    private var capturing = false
     private var actualSampleRate: Double = 16000
+    /// Engine work stays off the main thread, so the overlay shows the moment F3 goes down.
+    private let queue = DispatchQueue(label: "souffleur.audio", qos: .userInteractive)
 
     var isRecording: Bool { _isRecording }
 
     init(config: AudioConfig) {
         self.config = config
+        // The first inputNode access takes ~200 ms; pay it at launch, not on the first F3.
+        queue.async { [engine] in _ = engine.inputNode.inputFormat(forBus: 0) }
     }
 
     func start() {
         guard !_isRecording else { return }
+        _isRecording = true
+        queue.async { [self] in startEngine() }
+    }
+
+    private func startEngine() {
+        bufferLock.lock()
         audioBuffer.removeAll()
+        bufferLock.unlock()
 
         let inputNode = engine.inputNode
         let format = inputNode.inputFormat(forBus: 0)
         actualSampleRate = format.sampleRate
 
-        inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
-            guard let self = self, self._isRecording else { return }
+        capturing = true
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+            guard let self = self, self.capturing else { return }
             guard let channelData = buffer.floatChannelData else { return }
             let frames = Int(buffer.frameLength)
             let samples = Array(UnsafeBufferPointer(start: channelData[0], count: frames))
@@ -42,8 +55,9 @@ class AudioRecorder {
 
         do {
             try engine.start()
-            _isRecording = true
         } catch {
+            capturing = false
+            inputNode.removeTap(onBus: 0)
             print("Audio error: \(error)")
         }
     }
@@ -51,15 +65,20 @@ class AudioRecorder {
     func stop() -> (audio: [Float], sampleRate: Double) {
         guard _isRecording else { return ([], actualSampleRate) }
         _isRecording = false
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        return queue.sync { [self] in
+            if capturing {
+                capturing = false
+                engine.inputNode.removeTap(onBus: 0)
+                engine.stop()
+            }
 
-        bufferLock.lock()
-        let result = audioBuffer
-        audioBuffer.removeAll()
-        bufferLock.unlock()
+            bufferLock.lock()
+            let result = audioBuffer
+            audioBuffer.removeAll()
+            bufferLock.unlock()
 
-        return (result, actualSampleRate)
+            return (result, actualSampleRate)
+        }
     }
 
     static func listDevices() -> [AudioDeviceInfo] {
