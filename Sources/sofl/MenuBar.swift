@@ -44,18 +44,18 @@ class MenuBarController {
     }
 
     /// Status-item templates ignore contentTintColor, so state is drawn as layers over the icon:
-    /// a pulsing red dot while recording, a spinning arc while transcribing.
+    /// a pulsing dot while recording, a spinning arc while transcribing.
     private func setupIndicators() {
         guard let button = statusItem.button else { return }
         button.wantsLayer = true
         guard let host = button.layer else { return }
 
-        recordDot.fillColor = NSColor.systemRed.cgColor
+        recordDot.fillColor = menuBarColor
         recordDot.isHidden = true
         host.addSublayer(recordDot)
 
         ring.fillColor = nil
-        ring.strokeColor = NSColor.systemOrange.cgColor
+        ring.strokeColor = menuBarColor
         ring.lineWidth = 2
         ring.lineCap = .round
         ring.strokeEnd = 0.3
@@ -74,13 +74,23 @@ class MenuBarController {
         ring.path = CGPath(ellipseIn: CGRect(x: 1, y: 1, width: side - 2, height: side - 2), transform: nil)
     }
 
-    private func showIndicator(recording: Bool, transcribing: Bool, color: NSColor = .systemOrange) {
+    /// Monochrome like the template icon: the menu bar's own text color.
+    private var menuBarColor: CGColor {
+        var color = NSColor.white.cgColor
+        (statusItem.button?.effectiveAppearance ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance {
+            color = NSColor.labelColor.cgColor
+        }
+        return color
+    }
+
+    private func showIndicator(recording: Bool, transcribing: Bool) {
         layoutIndicators()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         recordDot.isHidden = !recording
         ring.isHidden = !transcribing
-        ring.strokeColor = color.cgColor
+        ring.strokeColor = menuBarColor
+        recordDot.fillColor = menuBarColor
         CATransaction.commit()
 
         if recording, recordDot.animation(forKey: "pulse") == nil {
@@ -110,25 +120,8 @@ class MenuBarController {
     private func onStateChange(_ state: AppState) {
         switch state {
         case .recording: showIndicator(recording: true, transcribing: false)
-        case .processing, .loading: showIndicator(recording: false, transcribing: true)
-        case .postprocessing: showIndicator(recording: false, transcribing: true, color: .systemPurple)
+        case .processing, .loading, .postprocessing: showIndicator(recording: false, transcribing: true)
         default: showIndicator(recording: false, transcribing: false)
-        }
-        switch state {
-        case .idle:
-            statusItem.button?.contentTintColor = nil
-        case .loading:
-            statusItem.button?.contentTintColor = .systemYellow
-        case .recording:
-            statusItem.button?.contentTintColor = .systemRed
-        case .processing:
-            statusItem.button?.contentTintColor = .systemOrange
-        case .postprocessing:
-            statusItem.button?.contentTintColor = .systemPurple
-        case .done:
-            statusItem.button?.contentTintColor = .systemGreen
-        case .error:
-            statusItem.button?.contentTintColor = .systemRed
         }
     }
 }
