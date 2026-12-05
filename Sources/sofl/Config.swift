@@ -59,6 +59,7 @@ struct OverlayConfig {
 
 struct BeepConfig {
     var enabled: Bool = false
+    /// 0...1 scales the sound; above 1 (up to 8) is extra gain through a limiter, for a quiet system volume.
     var volume: Double = 0.3
     /// A system sound name ("Tink" -> /System/Library/Sounds/Tink.aiff) or a file path; empty = built-in tone.
     var sound: String = ""
@@ -164,7 +165,7 @@ struct Config {
 
             if let beep = table["beep"]?.table {
                 if let v = beep["enabled"]?.bool { config.beep.enabled = v }
-                if let v = beep["volume"]?.double { config.beep.volume = min(max(v, 0), 1) }
+                if let v = beep["volume"]?.double { config.beep.volume = min(max(v, 0), 8) }
                 if let v = beep["sound"]?.string { config.beep.sound = v }
                 if let v = beep["loading_sound"]?.string { config.beep.loadingSound = v }
             }

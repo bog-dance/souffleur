@@ -74,7 +74,7 @@ enabled = true
 
 [beep]            # short sound when recording starts
 enabled = false
-volume = 0.3
+volume = 0.3      # 0-1; up to 8 = louder than the file through a limiter (for a low system volume)
 sound = ""        # "Tink" = /System/Library/Sounds/Tink.aiff, or a file path; empty = built-in tone
 loading_sound = "Funk"  # F3 while the model is still loading
 ```

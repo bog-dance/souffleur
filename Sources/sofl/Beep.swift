@@ -6,13 +6,13 @@ final class Beep {
     private let player: AVAudioPlayer?
 
     init(volume: Double, sound: String) {
-        if let url = Self.resolve(sound), let data = Self.normalized(url), let file = try? AVAudioPlayer(data: data) {
+        if let url = Self.resolve(sound), let data = Self.normalized(url, boost: Float(max(volume, 1))), let file = try? AVAudioPlayer(data: data) {
             player = file
         } else {
             if !sound.isEmpty { print("Beep sound not found: \(sound), using the built-in tone") }
             player = try? AVAudioPlayer(data: Self.wav())
         }
-        player?.volume = Float(volume)
+        player?.volume = Float(min(volume, 1))
         player?.prepareToPlay()
     }
 
@@ -39,8 +39,9 @@ final class Beep {
     }
 
     /// System sounds are mastered quiet (Tink peaks at -8.8 dBFS), so the file is
-    /// brought up to a -1 dBFS peak and volume scales from there.
-    private static func normalized(_ url: URL) -> Data? {
+    /// brought up to a -1 dBFS peak and volume scales from there. Volume above 1 is
+    /// extra gain on top, held under the same peak by a limiter.
+    private static func normalized(_ url: URL, boost: Float) -> Data? {
         guard let file = try? AVAudioFile(forReading: url),
               let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
               (try? file.read(into: buffer)) != nil,
@@ -52,12 +53,36 @@ final class Beep {
             for i in 0..<frames { peak = max(peak, abs(channels[c][i])) }
         }
         guard peak > 0 else { return nil }
-        let gain = min(0.89 / peak, 8)
+        let ceiling: Float = 0.89
+        let gain = min(ceiling / peak, 8) * boost
         var interleaved = [Float](repeating: 0, count: frames * count)
         for i in 0..<frames {
             for c in 0..<count { interleaved[i * count + c] = channels[c][i] * gain }
         }
-        return floatWav(interleaved, channels: count, rate: Int(buffer.format.sampleRate))
+        let rate = Int(buffer.format.sampleRate)
+        if boost > 1 { limit(&interleaved, channels: count, rate: rate, ceiling: ceiling) }
+        return floatWav(interleaved, channels: count, rate: rate)
+    }
+
+    /// Lookahead peak limiter: 1 ms lookahead, 15 ms release. The gain never exceeds what
+    /// the next millisecond of samples allows, so nothing clips.
+    private static func limit(_ samples: inout [Float], channels: Int, rate: Int, ceiling: Float) {
+        let frames = samples.count / channels
+        var allowed = [Float](repeating: 1, count: frames)
+        for i in 0..<frames {
+            var peak: Float = 0
+            for c in 0..<channels { peak = max(peak, abs(samples[i * channels + c])) }
+            if peak > ceiling { allowed[i] = ceiling / peak }
+        }
+        let lookahead = max(1, rate / 1000)
+        let release = 1 - exp(-1 / (0.015 * Float(rate)))
+        var g: Float = 1
+        for i in 0..<frames {
+            var m: Float = 1
+            for j in i..<min(frames, i + lookahead) { m = min(m, allowed[j]) }
+            g = min(m, g + (1 - g) * release)
+            for c in 0..<channels { samples[i * channels + c] *= g }
+        }
     }
 
     private static func floatWav(_ samples: [Float], channels: Int, rate: Int) -> Data {
