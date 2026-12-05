@@ -3,7 +3,7 @@ import Combine
 import Foundation
 
 /// Menu bar icon: the souffleur bird as a template image (monochrome, follows the menu bar).
-/// Recording adds a pulsing dot, transcription shrinks the bird inside a spinning arc.
+/// Recording turns the bird red with a blinking red dot, transcription shrinks the bird inside a spinning arc.
 class MenuBarController {
     private var statusItem: NSStatusItem!
     private var cancellable: AnyCancellable?
@@ -14,14 +14,14 @@ class MenuBarController {
     private static let birdPoints: [CGFloat] = [735, 120, 566, 317, 899, 315, 606, 438, 444, 595, 688, 982, 454, 702, 190, 435, 73, 553, 128, 355, 352, 345, 387, 163]
 
     private static let idleIcon = icon { bird(in: NSRect(x: 0, y: 0, width: side, height: side).insetBy(dx: 1, dy: 1)).fill() }
-    private static let recordingIcons = [1.0, 0.35].map { dotAlpha in
-        icon {
+    private static let recordingIcons = [1.0, 0.0].map { dotAlpha in
+        icon(color: .systemRed) {
             bird(in: NSRect(x: 0, y: 0, width: side, height: side).insetBy(dx: 1, dy: 1)).fill()
             let dot = NSRect(x: side - 6, y: 0.5, width: 5, height: 5)
             NSGraphicsContext.current?.compositingOperation = .clear
             NSBezierPath(ovalIn: dot.insetBy(dx: -1.2, dy: -1.2)).fill()
             NSGraphicsContext.current?.compositingOperation = .sourceOver
-            NSColor.black.withAlphaComponent(dotAlpha).setFill()
+            NSColor.systemRed.withAlphaComponent(dotAlpha).setFill()
             NSBezierPath(ovalIn: dot).fill()
         }
     }
@@ -38,14 +38,15 @@ class MenuBarController {
         }
     }
 
-    private static func icon(_ draw: @escaping () -> Void) -> NSImage {
+    /// Without a color the image is a template and follows the menu bar appearance.
+    private static func icon(color: NSColor? = nil, _ draw: @escaping () -> Void) -> NSImage {
         let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in
-            NSColor.black.setFill()
-            NSColor.black.setStroke()
+            (color ?? .black).setFill()
+            (color ?? .black).setStroke()
             draw()
             return true
         }
-        image.isTemplate = true
+        image.isTemplate = color == nil
         return image
     }
 
