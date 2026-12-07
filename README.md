@@ -165,6 +165,8 @@ auto_enter = false
 
 Prettify does not need `[postprocess] enabled`. Optional settings there: `anthropic_model` (default `claude-haiku-5-5`), `prettify_timeout` (seconds, default 8), `prettify_prompt`. With no key, an API error or a timeout the raw transcript is pasted, and the overlay shows "postprocess error". Check it without the keyboard: `sofl test --text "ну короче е я хотів би ну додати там ще один чіп"`.
 
+No API key? Set `prettify_url` in `[postprocess]` to a server that takes `POST {"text": ...}` and answers `{"text": ...}` (for example one running `claude -p` on a subscription), and put its bearer token in the Keychain: `security add-generic-password -U -s souffleur-shiki -a shiki -w`. The API key wins when both are there; the server path waits up to 10 s plus 1 s per 400 characters.
+
 ### LLM post-processing (Ollama)
 
 Run a local LLM to clean up the transcription (fix punctuation, remove filler words, etc.). Requires [Ollama](https://ollama.com) running locally with the configured model pulled.

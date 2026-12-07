@@ -79,6 +79,8 @@ struct PostProcessConfig {
     /// Prettify (Claude) works without `enabled`; its key lives in the Keychain, not here.
     var anthropicModel: String = "claude-haiku-5-5"
     var prettifyTimeout: Double = 8.0
+    /// Without an API key: a server that does the cleanup (POST {"text"}), token in Keychain service souffleur-shiki.
+    var prettifyUrl: String = ""
     var prettifyPrompt: String = PostProcessConfig.defaultPrettifyPrompt
 
     static let defaultPrettifyPrompt = """
@@ -210,6 +212,7 @@ struct Config {
                 if let v = pp["normalize_prompt"]?.string { config.postprocess.normalizePrompt = v }
                 if let v = pp["anthropic_model"]?.string { config.postprocess.anthropicModel = v }
                 if let v = pp["prettify_timeout"]?.double { config.postprocess.prettifyTimeout = v }
+                if let v = pp["prettify_url"]?.string { config.postprocess.prettifyUrl = v }
                 if let v = pp["prettify_prompt"]?.string { config.postprocess.prettifyPrompt = v }
             }
         } catch {

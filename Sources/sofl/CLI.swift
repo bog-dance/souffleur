@@ -321,6 +321,6 @@ struct ShowConfig: ParsableCommand {
         print("[postprocess]")
         print("enabled = \(config.postprocess.enabled)")
         print("model = \"\(config.postprocess.model)\"")
-        print("anthropic_model = \"\(config.postprocess.anthropicModel)\" (prettify; key: Keychain \(PostProcessor.keychainService), \(PostProcessor.anthropicKey() == nil ? "missing" : "present"))")
+        print("anthropic_model = \"\(config.postprocess.anthropicModel)\" (prettify; key: Keychain \(PostProcessor.keychainService), \(PostProcessor.keychainValue(PostProcessor.keychainService) == nil ? "missing" : "present"); prettify_url = \"\(config.postprocess.prettifyUrl)\", token \(PostProcessor.keychainValue(PostProcessor.shikiKeychainService) == nil ? "missing" : "present"))")
     }
 }

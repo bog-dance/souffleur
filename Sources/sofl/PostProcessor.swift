@@ -29,12 +29,40 @@ class PostProcessor {
             }
             return try await processOllama(text, mode: mode)
         case .prettify:
+            if Self.keychainValue(Self.keychainService) == nil, !config.prettifyUrl.isEmpty {
+                return try await processShiki(text)
+            }
             return try await processAnthropic(text)
         }
     }
 
+    /// No API key: the same cleanup through a server that runs `claude -p` on a subscription (Bobo's Shiki on jkt,
+    /// POST {"text"} -> {"text"}), bearer token from the Keychain. It starts a fresh CLI, so it gets longer than the API timeout.
+    private func processShiki(_ text: String) async throws -> String {
+        guard let token = Self.keychainValue(Self.shikiKeychainService) else {
+            print("Prettify: no token in Keychain (service \(Self.shikiKeychainService)), pasting raw text.")
+            throw PostProcessError.missingKey
+        }
+        var request = URLRequest(url: URL(string: config.prettifyUrl)!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = max(config.prettifyTimeout, 10 + Double(text.count) / 400)
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["text": text])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            print("Prettify server error \((response as? HTTPURLResponse)?.statusCode ?? 0): \(String(data: data, encoding: .utf8) ?? "")")
+            throw PostProcessError.httpError
+        }
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let out = (json["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !out.isEmpty else {
+            throw PostProcessError.invalidResponse
+        }
+        return out
+    }
+
     private func processAnthropic(_ text: String) async throws -> String {
-        guard let apiKey = Self.anthropicKey() else {
+        guard let apiKey = Self.keychainValue(Self.keychainService) else {
             print("Prettify: no key in Keychain (service \(Self.keychainService)), pasting raw text.")
             throw PostProcessError.missingKey
         }
@@ -85,14 +113,15 @@ class PostProcessor {
     }
 
     static let keychainService = "souffleur-anthropic"
+    static let shikiKeychainService = "souffleur-shiki"
 
     /// Read through /usr/bin/security: an item added with `security add-generic-password`
     /// trusts that tool, so the daemon reads it without a Keychain prompt whatever its own path.
     /// Not cached, so a key added later works without a restart.
-    static func anthropicKey() -> String? {
+    static func keychainValue(_ service: String) -> String? {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-        proc.arguments = ["find-generic-password", "-s", keychainService, "-w"]
+        proc.arguments = ["find-generic-password", "-s", service, "-w"]
         let pipe = Pipe()
         proc.standardOutput = pipe
         proc.standardError = FileHandle.nullDevice
