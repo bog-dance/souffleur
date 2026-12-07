@@ -125,6 +125,9 @@ class Daemon: @unchecked Sendable {
     private func onHotkeyRelease(_ entry: HotkeyEntry) {
         guard let recorder = recorder, recorder.isRecording else { return }
         let (audio, sampleRate) = recorder.stop()
+        if let latency = recorder.firstBufferLatency {
+            log(String(format: "First audio %.0f ms after F3", latency * 1000))
+        }
 
         let minSamples = Int(Double(sampleRate) * 0.3)
         guard audio.count >= minSamples else {

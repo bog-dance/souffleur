@@ -163,6 +163,9 @@ struct Test: ParsableCommand {
             recorder.start()
             Thread.sleep(forTimeInterval: duration)
             (audio, sampleRate) = recorder.stop()
+            if let latency = recorder.firstBufferLatency {
+                print(String(format: "First audio %.0f ms after start", latency * 1000))
+            }
         } else {
             print("File: \(file[round - 1])")
             (audio, sampleRate) = try Self.readMono(file[round - 1])
