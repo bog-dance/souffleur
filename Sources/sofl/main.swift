@@ -1,7 +1,7 @@
 import ArgumentParser
 import Foundation
 
-let soflVersion = "1.8.1"
+let soflVersion = "1.8.2"
 
 // launchd points stdout at a file, which is block-buffered: log lines showed up minutes late.
 setvbuf(stdout, nil, _IOLBF, 0)

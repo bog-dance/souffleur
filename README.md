@@ -118,6 +118,15 @@ postprocess = "none"
 auto_enter = false
 ```
 
+### Typing into a Zellij session
+
+`zellij_target_file` in `[output]` points to a file a launcher writes the name of a Zellij session into (ClaudeBar does it while a session row is highlighted in its menu). If the file is there at hotkey press (and under 10 minutes old), the text goes into that session's `terminal_0` pane with `zellij action write-chars` instead of the clipboard, plus Return for keys with `auto_enter`.
+
+```toml
+[output]
+zellij_target_file = "~/.local/state/cllz/dictate-target"
+```
+
 ### Auto-Enter delay
 
 With `auto_enter = true` souffleur pastes with Cmd+V and presses Return `enter_delay_ms` later (default 200). If the text lands but is not sent, for example in Claude Code inside Zellij, raise it:

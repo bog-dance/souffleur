@@ -51,6 +51,11 @@ struct OutputConfig {
     var autoEnter: Bool = false
     /// Pause between Cmd+V and the auto Return.
     var enterDelayMs: Int = 200
+    /// File with a Zellij session name (written by a launcher like ClaudeBar while the session is highlighted in its menu).
+    /// Read at hotkey press: if it names a session, the text is typed into that session's pane instead of being pasted.
+    var zellijTargetFile: String = ""
+    /// Set per utterance from zellijTargetFile.
+    var zellijTarget: String? = nil
 }
 
 struct OverlayConfig {
@@ -188,6 +193,7 @@ struct Config {
             if let output = table["output"]?.table {
                 if let v = output["auto_paste"]?.bool { config.output.autoPaste = v }
                 if let v = output["enter_delay_ms"]?.int { config.output.enterDelayMs = max(0, v) }
+                if let v = output["zellij_target_file"]?.string { config.output.zellijTargetFile = (v as NSString).expandingTildeInPath }
             }
 
             if let overlay = table["overlay"]?.table {

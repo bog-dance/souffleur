@@ -15,6 +15,8 @@ class Daemon: @unchecked Sendable {
     var loadingBeep: Beep?
     /// Main-thread only. The utterance whose text may still be pasted; Escape clears it.
     private var pendingJob: Int?
+    /// Zellij session to type into, taken at hotkey press (see OutputConfig.zellijTargetFile).
+    private var dictateTarget: String?
     private var lastJob = 0
 
     init(config: Config, transcribers: [String: TranscriberBackend], debug: Bool = false) {
@@ -117,7 +119,8 @@ class Daemon: @unchecked Sendable {
             loadingBeep?.play()
             return
         }
-        log("Recording... [\(entry.name)]")
+        dictateTarget = Output.zellijTarget(config.output)
+        log("Recording... [\(entry.name)]\(dictateTarget.map { " -> zellij \($0)" } ?? "")")
         beep?.play()
         stateManager.transition(to: .recording)
         recorder.start()
@@ -250,6 +253,7 @@ class Daemon: @unchecked Sendable {
                                 guard self.finishJob(job) else { return }
                                 var outConfig = self.config.output
                                 outConfig.autoEnter = entry.autoEnter
+                        outConfig.zellijTarget = self.dictateTarget
                                 Output.outputText(finalText, config: outConfig)
                                 if ppFailed {
                                     self.stateManager.transition(to: .error, text: "postprocess error")
@@ -262,6 +266,7 @@ class Daemon: @unchecked Sendable {
                         guard self.finishJob(job) else { return }
                         var outConfig = self.config.output
                         outConfig.autoEnter = entry.autoEnter
+                        outConfig.zellijTarget = self.dictateTarget
                         Output.outputText(result, config: outConfig)
                         self.stateManager.transition(to: .done)
                     }
