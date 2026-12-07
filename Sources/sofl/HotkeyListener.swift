@@ -19,6 +19,8 @@ class HotkeyListener {
     private var _isCancelled = false
     private var _isRecording = false
     private var isToggleMode = false
+    /// Key-ups to swallow after a recording was finished by another hotkey (F3 held, F4 pressed).
+    private var swallowKeyUps: Set<Int64> = []
     fileprivate var eventTap: CFMachPort?
 
     var onPress: ((HotkeyEntry) -> Void)?
@@ -134,6 +136,23 @@ class HotkeyListener {
 
         guard let entry = keys[keyCode] else {
             return Unmanaged.passRetained(event)
+        }
+
+        if type == .keyUp && swallowKeyUps.remove(keyCode) != nil {
+            return nil
+        }
+
+        // Another hotkey while one is held (F3 held, F4 pressed): stop now and output with the second key's
+        // settings, e.g. paste without Enter. The held key's release is swallowed later.
+        if type == .keyDown && _isRecording, let held = pressedEntry, held.name != entry.name,
+           event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+            if let heldCode = keys.first(where: { $0.value.name == held.name })?.key { swallowKeyUps.insert(heldCode) }
+            swallowKeyUps.insert(keyCode)
+            pressedEntry = nil
+            _isRecording = false
+            isToggleMode = false
+            onToggleStop?(entry)
+            return nil
         }
 
         // Toggle mode: second tap stops recording

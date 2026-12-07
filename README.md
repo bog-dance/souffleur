@@ -28,6 +28,8 @@ Hold **F3**, speak, release. Text is transcribed locally and pasted into the act
 
 Press **Escape** to throw the utterance away: while holding F3, or after releasing it until the text is pasted. Nothing is pasted, no Enter, the clipboard stays as it was.
 
+Changed your mind about the Enter while holding F3? Press another hotkey (F4, no auto-Enter) before releasing: recording stops right there and the text is pasted with that key's settings.
+
 ## CLI
 
 ```
