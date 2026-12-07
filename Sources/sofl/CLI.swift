@@ -131,8 +131,22 @@ struct Test: ParsableCommand {
     @Option(name: .long, help: "Transcribe these audio files instead of recording (repeatable)")
     var file: [String] = []
 
+    @Flag(name: .long, help: "Clean the result up with Claude, as the prettify hotkey does")
+    var prettify = false
+
+    @Option(name: .long, help: "Prettify this text instead of recording (repeatable)")
+    var text: [String] = []
+
     func run() throws {
         let config = Config.load()
+
+        if !text.isEmpty {
+            for t in text {
+                print("In:  \(t)")
+                print("Out: \(Self.prettify(t, config: config.postprocess))")
+            }
+            return
+        }
         let alias = engine ?? config.hotkey.entries.first?.stt ?? "parakeet"
 
         guard let modelConfig = config.models[alias] else {
@@ -206,8 +220,28 @@ struct Test: ParsableCommand {
             print("No speech detected.")
         } else {
             print("Result: \(result)")
+            if prettify { print("Prettified: \(Self.prettify(result, config: config.postprocess))") }
         }
         }
+    }
+
+    /// Same call and fallback as the daemon: on any error the raw text comes back.
+    private static func prettify(_ text: String, config: PostProcessConfig) -> String {
+        let pp = PostProcessor(config: config)
+        let semaphore = DispatchSemaphore(value: 0)
+        var out = text
+        let start = CFAbsoluteTimeGetCurrent()
+        Task.detached {
+            do {
+                out = try await pp.process(text, mode: .prettify)
+            } catch {
+                print("Prettify failed, raw text kept: \(error)")
+            }
+            semaphore.signal()
+        }
+        semaphore.wait()
+        print(String(format: "[prettify %.0f ms]", (CFAbsoluteTimeGetCurrent() - start) * 1000))
+        return out
     }
 
     private static func readMono(_ path: String) throws -> ([Float], Double) {
@@ -287,5 +321,6 @@ struct ShowConfig: ParsableCommand {
         print("[postprocess]")
         print("enabled = \(config.postprocess.enabled)")
         print("model = \"\(config.postprocess.model)\"")
+        print("anthropic_model = \"\(config.postprocess.anthropicModel)\" (prettify; key: Keychain \(PostProcessor.keychainService), \(PostProcessor.anthropicKey() == nil ? "missing" : "present"))")
     }
 }

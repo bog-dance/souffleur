@@ -2,7 +2,7 @@
 
 Local speech-to-text daemon for macOS. Hold a hotkey, speak, release - text gets typed into the active app.
 
-Powered by [Parakeet](https://github.com/NVIDIA/NeMo) running on-device via CoreML. No cloud, no telemetry. The default model is a Ukrainian + English fine-tune; the stock multilingual Parakeet is one config line away (see [Models](#models)).
+Powered by [Parakeet](https://github.com/NVIDIA/NeMo) running on-device via CoreML. No cloud, no telemetry (the opt-in [Prettify](#prettify-claude) key sends the transcribed text to Anthropic). The default model is a Ukrainian + English fine-tune; the stock multilingual Parakeet is one config line away (see [Models](#models)).
 
 ## Install
 
@@ -30,6 +30,8 @@ Press **Escape** to throw the utterance away: while holding F3, or after releasi
 
 Changed your mind about the Enter while holding F3? Press another hotkey (F4, no auto-Enter) before releasing: recording stops right there and the text is pasted with that key's settings.
 
+With a [Prettify](#prettify-claude) key (F5 below), hold F5 and speak, or press F5 while holding F3 or F4: the text is cleaned up by Claude (filler words, repeats and false starts out, punctuation in) and pasted without Enter. The released keys do nothing more, and Escape still throws it away while Claude works.
+
 ## CLI
 
 ```
@@ -38,7 +40,8 @@ sofl service install    Install as launchd service (auto-start at login)
 sofl service uninstall  Remove launchd service
 sofl service restart    Restart the service
 sofl service status     Show service status
-sofl test               Test recording and transcription (--file a.wav to transcribe a file)
+sofl test               Test recording and transcription (--file a.wav to transcribe a file,
+                        --prettify to clean the result up, --text "..." to prettify text only)
 sofl devices            List audio input devices
 sofl config             Show current configuration
 ```
@@ -134,12 +137,33 @@ engine = "whisperkit"
 model = "large-v3"
 
 [[hotkey.keys]]
-key = "f5"
+key = "f8"
 name = "whisper"
 stt = "whisper"
 postprocess = "none"
 auto_enter = false
 ```
+
+### Prettify (Claude)
+
+Cleans the transcript up with Claude Haiku: drops filler words (е, ну, короче, типу, вот, um, like), repeats and false starts, adds punctuation, capitals and question marks. Wording, word order, tone and language stay as spoken; English words stay in Latin; questions and requests are cleaned, never answered. Always pasted without Enter, whatever `auto_enter` says on the key you started with.
+
+Put an [Anthropic API key](https://platform.claude.com/settings/keys) in the login Keychain (it is never read from the config file), then bind a key:
+
+```bash
+security add-generic-password -U -s souffleur-anthropic -a anthropic -w   # prompts for the key
+```
+
+```toml
+[[hotkey.keys]]
+key = "f5"
+name = "prettify"
+stt = "parakeet"
+postprocess = "prettify"
+auto_enter = false
+```
+
+Prettify does not need `[postprocess] enabled`. Optional settings there: `anthropic_model` (default `claude-haiku-5-5`), `prettify_timeout` (seconds, default 8), `prettify_prompt`. With no key, an API error or a timeout the raw transcript is pasted, and the overlay shows "postprocess error". Check it without the keyboard: `sofl test --text "ну короче е я хотів би ну додати там ще один чіп"`.
 
 ### LLM post-processing (Ollama)
 
@@ -195,4 +219,4 @@ Available transcription backends:
 - **Parakeet** (NVIDIA NeMo via [FluidAudio](https://github.com/FluidInference/FluidAudio)) - fast, default; Ukrainian fine-tune or stock multilingual, see [Models](#models)
 - **WhisperKit** (OpenAI Whisper via [WhisperKit](https://github.com/argmaxinc/WhisperKit)) - more accurate for some languages
 
-Both run entirely on-device. LLM post-processing (Ollama and OpenAI) is opt-in.
+Both run entirely on-device. LLM post-processing (Ollama, OpenAI and Claude) is opt-in.

@@ -22,7 +22,7 @@ class Daemon: @unchecked Sendable {
         self.stateManager = AppStateManager()
         self.transcriberMap = transcribers
         self.debug = debug
-        self.postProcessor = config.postprocess.enabled ? PostProcessor(config: config.postprocess) : nil
+        self.postProcessor = PostProcessor(config: config.postprocess)
     }
 
     private func transcriber(for entry: HotkeyEntry) -> TranscriberBackend? {
@@ -31,8 +31,9 @@ class Daemon: @unchecked Sendable {
 
     private func postMode(for entry: HotkeyEntry) -> PostProcessMode? {
         switch entry.postprocess {
-        case "normalize": return .normalize
-        case "translate": return .translate
+        case "prettify": return .prettify
+        case "normalize" where config.postprocess.enabled: return .normalize
+        case "translate" where config.postprocess.enabled: return .translate
         default: return nil
         }
     }
@@ -227,7 +228,11 @@ class Daemon: @unchecked Sendable {
                     self.log("[\(latencyMs)ms, cpu \(cpuMs)ms, RTF \(String(format: "%.2f", rtf)), RSS \(rss)MB] \(result)")
 
                     if let mode = postMode, let pp = self.postProcessor {
-                        let ppLabel = mode == .translate ? "translating" : "postprocess"
+                        let ppLabel = switch mode {
+                        case .translate: "translating"
+                        case .prettify: "prettify"
+                        case .normalize: "postprocess"
+                        }
                         self.stateManager.transition(to: .postprocessing, text: ppLabel)
                         Task.detached {
                             let ppStart = CFAbsoluteTimeGetCurrent()
