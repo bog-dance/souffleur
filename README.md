@@ -232,3 +232,7 @@ Available transcription backends:
 - **WhisperKit** (OpenAI Whisper via [WhisperKit](https://github.com/argmaxinc/WhisperKit)) - more accurate for some languages
 
 Both run entirely on-device. LLM post-processing (Ollama, OpenAI and Claude) is opt-in.
+
+## License
+
+[MIT](LICENSE). Models have their own licenses, see [Models](#models).
