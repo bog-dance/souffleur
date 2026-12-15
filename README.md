@@ -41,7 +41,8 @@ sofl service uninstall  Remove launchd service
 sofl service restart    Restart the service
 sofl service status     Show service status
 sofl test               Test recording and transcription (--file a.wav to transcribe a file,
-                        --prettify to clean the result up, --text "..." to prettify text only)
+                        --prettify to clean the result up, --text "..." to prettify text only,
+                        --mic-recovery to check that a silent mic is reopened while recording)
 sofl devices            List audio input devices
 sofl config             Show current configuration
 ```

@@ -119,6 +119,32 @@ struct Test: ParsableCommand {
         abstract: "Test recording and transcription"
     )
 
+    /// One recorder through all the cases, as in the daemon: a case must not poison the next one.
+    private static func checkMicRecovery(_ config: AudioConfig) -> Bool {
+        let recorder = AudioRecorder(config: config)
+        let cases: [(name: String, silent: Int, hold: Double, expectAudio: Bool)] = [
+            ("healthy mic", 0, 1.0, true),
+            ("one silent start", 1, 2.0, true),
+            ("three silent starts", 3, 3.0, true),
+            ("dead mic", 1000, 2.5, false),
+            ("right after the dead mic", 0, 1.0, true),
+            ("released before the check", 1, 0.2, false),
+            ("right after the quick release", 0, 1.0, true),
+        ]
+        var passed = true
+        for c in cases {
+            recorder.silentStarts = c.silent
+            recorder.start()
+            Thread.sleep(forTimeInterval: c.hold)
+            let audio = recorder.stop().audio
+            let ok = audio.isEmpty != c.expectAudio
+            passed = passed && ok
+            let latency = recorder.firstBufferLatency.map { String(format: "%.0f ms", $0 * 1000) } ?? "none"
+            print("\(ok ? "PASS" : "FAIL") \(c.name): \(audio.count) samples, first audio \(latency)")
+        }
+        return passed
+    }
+
     @Option(name: .shortAndLong, help: "Recording duration in seconds")
     var duration: Double = 3.0
 
@@ -137,9 +163,16 @@ struct Test: ParsableCommand {
     @Option(name: .long, help: "Prettify this text instead of recording (repeatable)")
     var text: [String] = []
 
+    @Flag(name: .long, help: "Check that a mic which starts but delivers nothing is reopened during the recording")
+    var micRecovery = false
+
     func run() throws {
         let config = Config.load()
 
+        if micRecovery {
+            guard Self.checkMicRecovery(config.audio) else { throw ExitCode.failure }
+            return
+        }
         if !text.isEmpty {
             for t in text {
                 print("In:  \(t)")

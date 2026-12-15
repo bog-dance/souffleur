@@ -27,6 +27,9 @@ class AudioRecorder {
     private var _firstBufferLatency: Double?
     private var actualSampleRate: Double = 16000
     private var warnedMissingDevice = false
+    /// `sofl test --mic-recovery`: this many starts report success and deliver nothing,
+    /// as the mic that came back did.
+    var silentStarts = 0
     /// Unit work stays off the main thread, so the overlay shows the moment F3 goes down.
     private let queue = DispatchQueue(label: "souffleur.audio", qos: .userInteractive)
 
@@ -53,6 +56,15 @@ class AudioRecorder {
         queue.async { [self] in startUnit(requested: requested) }
     }
 
+    private func startIO() -> OSStatus {
+        guard let unit else { return -1 }
+        if silentStarts > 0 {
+            silentStarts -= 1
+            return noErr
+        }
+        return AudioOutputUnitStart(unit)
+    }
+
     private func startUnit(requested: UInt64) {
         bufferLock.lock()
         audioBuffer.removeAll(keepingCapacity: true)
@@ -62,17 +74,40 @@ class AudioRecorder {
         bufferLock.unlock()
 
         var status: OSStatus = -1
-        if prepare(), let unit { status = AudioOutputUnitStart(unit) }
+        if prepare() { status = startIO() }
         if status != noErr {
             // The device can vanish between prepare and start: reopen once.
             teardown()
-            if prepare(), let unit { status = AudioOutputUnitStart(unit) }
+            if prepare() { status = startIO() }
         }
         if status != noErr {
             bufferLock.lock()
             capturing = false
             bufferLock.unlock()
             print("Audio error: could not start input (\(status))")
+            return
+        }
+        watchForSilence(requested: requested, attempt: 1)
+    }
+
+    /// A USB mic that was unplugged and came back can start without an error and never deliver
+    /// a buffer (Razer Seiren Mini, 15.12.2026). Reopens it while the key is still held.
+    private func watchForSilence(requested: UInt64, attempt: Int) {
+        let patience = Self.isBluetooth(deviceID) ? 2.5 : 0.4
+        queue.asyncAfter(deadline: .now() + patience) { [weak self] in
+            guard let self else { return }
+            self.bufferLock.lock()
+            let stuck = self.capturing && self.startRequested == requested && self._firstBufferLatency == nil
+            self.bufferLock.unlock()
+            guard stuck else { return }
+            guard attempt <= 3 else {
+                print("Audio error: no audio from the input after \(attempt - 1) reopens")
+                return
+            }
+            print("Audio: no audio from the input, reopening (\(attempt))")
+            self.teardown()
+            if self.prepare() { _ = self.startIO() }
+            self.watchForSilence(requested: requested, attempt: attempt + 1)
         }
     }
 
@@ -84,9 +119,13 @@ class AudioRecorder {
             bufferLock.lock()
             capturing = false
             let audio = audioBuffer
+            let silent = _firstBufferLatency == nil
             audioBuffer.removeAll()
             bufferLock.unlock()
-            return (audio, actualSampleRate)
+            let rate = actualSampleRate
+            // Nothing came: do not trust this unit for the next F3.
+            if silent { teardown() }
+            return (audio, rate)
         }
         // A device change during the recording is picked up here, ahead of the next F3.
         queue.async { [self] in _ = prepare() }
@@ -281,6 +320,18 @@ class AudioRecorder {
             mElement: kAudioObjectPropertyElementMain
         )
         return AudioObjectGetPropertyData(id, &address, 0, nil, &size, &alive) == noErr && alive != 0
+    }
+
+    private static func isBluetooth(_ id: AudioDeviceID) -> Bool {
+        var transport: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyTransportType,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &transport) == noErr else { return false }
+        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
     }
 
     private static func deviceName(_ id: AudioDeviceID) -> String {
