@@ -114,6 +114,7 @@ class MenuBarController {
         let holder = Self.secureInputHolder()
         guard holder != secureHolder else { return }
         secureHolder = holder
+        print(holder.map { "Secure Input on: \($0) - hotkeys blocked" } ?? "Secure Input off")
         secureItem.title = holder.map { "Secure Input on: \($0) - click outside its password field" } ?? ""
         secureItem.isHidden = holder == nil
         if let state { onStateChange(state) } else if timer == nil { statusItem.button?.image = idleImage }
