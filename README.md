@@ -225,7 +225,7 @@ When `translate` mode is selected and an OpenAI key is set, OpenAI is used; othe
 
 ## How it works
 
-Souffleur runs as a background daemon with a menu bar icon. It listens for global hotkeys, records audio from the microphone, transcribes it locally using a CoreML model, and types the result into the active app via the pasteboard.
+Souffleur runs as a background daemon with a menu bar icon. It listens for global hotkeys, records audio from the microphone, transcribes it locally using a CoreML model, and types the result into the active app via the pasteboard. When another app holds Secure Keyboard Entry (a focused password field in Chrome, for one), no hotkey can reach Souffleur: the menu bar icon turns into a lock and its menu names the app.
 
 Available transcription backends:
 - **Parakeet** (NVIDIA NeMo via [FluidAudio](https://github.com/FluidInference/FluidAudio)) - fast, default; Ukrainian fine-tune or stock multilingual, see [Models](#models)

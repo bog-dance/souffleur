@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Combine
 import Foundation
 
@@ -9,6 +10,12 @@ class MenuBarController {
     private var cancellable: AnyCancellable?
     private var timer: Timer?
     private var frame = 0
+    private var state: AppState?
+    private var secureTimer: Timer?
+    // who holds Secure Keyboard Entry (a focused password field in Chrome, say): no event tap sees the keyboard then, so
+    // the hotkeys are dead - the idle bird becomes a lock (Bobo 18.12.2026)
+    private var secureHolder: String?
+    private let secureItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
     private static let side: CGFloat = 18
     private static let birdPoints: [CGFloat] = [735, 120, 566, 317, 899, 315, 606, 438, 444, 595, 688, 982, 454, 702, 190, 435, 73, 553, 128, 355, 352, 345, 387, 163]
@@ -25,6 +32,12 @@ class MenuBarController {
             NSBezierPath(ovalIn: dot).fill()
         }
     }
+    private static let lockIcon: NSImage = {
+        let image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Secure Input")!
+            .withSymbolConfiguration(.init(pointSize: 14, weight: .regular))!
+        image.isTemplate = true
+        return image
+    }()
     private static let busyIcons = (0..<12).map { step in
         icon {
             bird(in: NSRect(x: 0, y: 0, width: side, height: side).insetBy(dx: 4, dy: 4)).fill()
@@ -71,6 +84,8 @@ class MenuBarController {
 
         let menu = NSMenu()
         menu.addItem(withTitle: "Souffleur v\(soflVersion)", action: nil, keyEquivalent: "")
+        secureItem.isHidden = true
+        menu.addItem(secureItem)
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
@@ -82,7 +97,29 @@ class MenuBarController {
             .sink { [weak self] state in
                 self?.onStateChange(state)
             }
+
+        secureTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.checkSecureInput() }
+        checkSecureInput()
     }
+
+    /// The app holding Secure Input, by the session's kCGSSessionSecureInputPID; nil when nobody holds it.
+    static func secureInputHolder() -> String? {
+        guard IsSecureEventInputEnabled() else { return nil }
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        guard let pid = (session?["kCGSSessionSecureInputPID"] as? NSNumber)?.int32Value, pid > 0 else { return "another app" }
+        return NSRunningApplication(processIdentifier: pid)?.localizedName ?? "pid \(pid)"
+    }
+
+    private func checkSecureInput() {
+        let holder = Self.secureInputHolder()
+        guard holder != secureHolder else { return }
+        secureHolder = holder
+        secureItem.title = holder.map { "Secure Input on: \($0) - click outside its password field" } ?? ""
+        secureItem.isHidden = holder == nil
+        if let state { onStateChange(state) } else if timer == nil { statusItem.button?.image = idleImage }
+    }
+
+    private var idleImage: NSImage { secureHolder == nil ? Self.idleIcon : Self.lockIcon }
 
     private func animate(_ frames: [NSImage], every interval: TimeInterval) {
         timer?.invalidate()
@@ -96,6 +133,7 @@ class MenuBarController {
     }
 
     private func onStateChange(_ state: AppState) {
+        self.state = state
         switch state {
         case .recording:
             animate(Self.recordingIcons, every: 0.5)
@@ -104,7 +142,7 @@ class MenuBarController {
         default:
             timer?.invalidate()
             timer = nil
-            statusItem.button?.image = Self.idleIcon
+            statusItem.button?.image = idleImage
         }
     }
 }
