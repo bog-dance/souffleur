@@ -18,6 +18,9 @@ class Daemon: @unchecked Sendable {
     /// Zellij session to type into, taken at hotkey press (see OutputConfig.zellijTargetFile).
     private var dictateTarget: String?
     private var lastJob = 0
+    private var cacheTimer: Timer?
+    /// Main-thread only. The models are still loading after start; Escape must not stop the blinking icon.
+    private var isPreloading = false
 
     init(config: Config, transcribers: [String: TranscriberBackend], debug: Bool = false) {
         self.config = config
@@ -90,10 +93,16 @@ class Daemon: @unchecked Sendable {
         setAppIcon()
         print("Ready.")
 
+        NeuralCache.pin()
+        NeuralCache.removeLeftovers()
+        // aned drops compiled models whose folder it cannot find, so a deleted symlink should not stay missing for long
+        cacheTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in NeuralCache.pin() }
+
         let pending = transcriberMap.filter { !$0.value.isReady }
         if !pending.isEmpty {
+            isPreloading = true
             stateManager.transition(to: .loading)
-            Task.detached { [stateManager] in
+            Task.detached { [self] in
                 for (alias, backend) in pending {
                     print("Loading \(alias) model in background...")
                     do {
@@ -102,7 +111,8 @@ class Daemon: @unchecked Sendable {
                         print("Failed to load \(alias) model: \(error)")
                     }
                 }
-                DispatchQueue.main.async {
+                DispatchQueue.main.async { [self] in
+                    isPreloading = false
                     if stateManager.state == .loading { stateManager.transition(to: .idle) }
                 }
             }
@@ -311,7 +321,7 @@ class Daemon: @unchecked Sendable {
         hotkeyListener?.resetToggle()
         pendingJob = nil
         log("Cancelled.")
-        stateManager.transition(to: .idle)
+        stateManager.transition(to: isPreloading ? .loading : .idle)
     }
 
     func stop() {

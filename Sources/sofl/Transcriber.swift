@@ -40,6 +40,7 @@ class Transcriber: @unchecked Sendable, TranscriberBackend {
     }
 
     private func loadModel() async throws {
+        NeuralCache.pin()
         print("Loading model: \(model.rawValue) (CoreML)...")
 
         let models: AsrModels

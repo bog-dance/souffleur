@@ -4,7 +4,8 @@ import Combine
 import Foundation
 
 /// Menu bar icon: the souffleur bird as a template image (monochrome, follows the menu bar).
-/// Recording turns the bird red with a blinking red dot, transcription shrinks the bird inside a spinning arc.
+/// Recording turns the bird red with a blinking red dot, transcription shrinks the bird inside a spinning arc,
+/// and while a model loads the bird blinks.
 class MenuBarController {
     private var statusItem: NSStatusItem!
     private var cancellable: AnyCancellable?
@@ -16,11 +17,18 @@ class MenuBarController {
     // the hotkeys are dead - the idle bird becomes a lock (Bobo 18.12.2026)
     private var secureHolder: String?
     private let secureItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let loadingItem = NSMenuItem(title: "Loading model - hotkeys work when the icon stops blinking", action: nil, keyEquivalent: "")
 
     private static let side: CGFloat = 18
     private static let birdPoints: [CGFloat] = [735, 120, 566, 317, 899, 315, 606, 438, 444, 595, 688, 982, 454, 702, 190, 435, 73, 553, 128, 355, 352, 345, 387, 163]
 
     private static let idleIcon = icon { bird(in: NSRect(x: 0, y: 0, width: side, height: side).insetBy(dx: 1, dy: 1)).fill() }
+    private static let loadingIcons = [1.0, 0.2].map { alpha in
+        icon {
+            NSColor.black.withAlphaComponent(alpha).setFill()
+            bird(in: NSRect(x: 0, y: 0, width: side, height: side).insetBy(dx: 1, dy: 1)).fill()
+        }
+    }
     private static let recordingIcons = [1.0, 0.0].map { dotAlpha in
         icon(color: .systemRed) {
             bird(in: NSRect(x: 0, y: 0, width: side, height: side).insetBy(dx: 1, dy: 1)).fill()
@@ -86,6 +94,8 @@ class MenuBarController {
         menu.addItem(withTitle: "Souffleur v\(soflVersion)", action: nil, keyEquivalent: "")
         secureItem.isHidden = true
         menu.addItem(secureItem)
+        loadingItem.isHidden = true
+        menu.addItem(loadingItem)
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
@@ -135,10 +145,13 @@ class MenuBarController {
 
     private func onStateChange(_ state: AppState) {
         self.state = state
+        loadingItem.isHidden = state != .loading
         switch state {
         case .recording:
             animate(Self.recordingIcons, every: 0.5)
-        case .processing, .loading, .postprocessing:
+        case .loading:
+            animate(Self.loadingIcons, every: 0.5)
+        case .processing, .postprocessing:
             animate(Self.busyIcons, every: 0.07)
         default:
             timer?.invalidate()
