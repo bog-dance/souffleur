@@ -61,6 +61,8 @@ struct Service: ParsableCommand {
                     backend = Transcriber(alias: alias, modelName: modelConfig.model, language: config.transcription.language, vocabulary: config.vocabulary)
                 case "whisperkit":
                     backend = WhisperKitTranscriber(alias: alias, modelName: modelConfig.model, language: config.transcription.language)
+                case "command":
+                    backend = CommandTranscriber(alias: alias, command: modelConfig.model)
                 default:
                     print("Warning: unknown engine '\(modelConfig.engine)' for model \(alias)")
                     continue
@@ -193,6 +195,8 @@ struct Test: ParsableCommand {
             transcriber = Transcriber(alias: alias, modelName: modelConfig.model, language: config.transcription.language, vocabulary: config.vocabulary)
         case "whisperkit":
             transcriber = WhisperKitTranscriber(alias: alias, modelName: modelConfig.model, language: config.transcription.language)
+        case "command":
+            transcriber = CommandTranscriber(alias: alias, command: modelConfig.model)
         default:
             print("Error: unknown engine '\(modelConfig.engine)'")
             throw ExitCode.failure

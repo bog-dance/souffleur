@@ -154,6 +154,31 @@ postprocess = "none"
 auto_enter = false
 ```
 
+### Any other model (command)
+
+The `command` engine keeps a separate process running and sends it the audio, so any local model can sit behind a hotkey. `model` is the command line (split on spaces, `~` allowed):
+
+```toml
+[models.tinyasr]
+engine = "command"
+model = "~/tools/tinyasr/tinyasr-stdio ~/tools/tinyasr/en-ru-uk.tzf ~/tools/tinyasr/silero_vad.onnx uk"
+
+[[hotkey.keys]]
+key = "f6"
+name = "tinyasr"
+stt = "tinyasr"
+postprocess = "none"
+auto_enter = false
+```
+
+The process talks over stdin and stdout, little-endian:
+
+1. When its model is loaded, it writes four zero bytes.
+2. For each phrase it reads a UInt32 sample count and that many Float32 samples (16 kHz mono).
+3. It answers with a UInt32 byte length and the text in UTF-8.
+
+If it dies, it is started again for the next phrase. Logs belong on stderr.
+
 ### Prettify (Claude)
 
 Cleans the transcript up with Claude Haiku: drops filler words (е, ну, короче, типу, вот, um, like), repeats and false starts, adds punctuation, capitals and question marks. Wording, word order, tone and language stay as spoken; English words stay in Latin; questions and requests are cleaned, never answered. Always pasted without Enter, whatever `auto_enter` says on the key you started with.
@@ -230,8 +255,9 @@ Souffleur runs as a background daemon with a menu bar icon. It listens for globa
 Available transcription backends:
 - **Parakeet** (NVIDIA NeMo via [FluidAudio](https://github.com/FluidInference/FluidAudio)) - fast, default; Ukrainian fine-tune or stock multilingual, see [Models](#models)
 - **WhisperKit** (OpenAI Whisper via [WhisperKit](https://github.com/argmaxinc/WhisperKit)) - more accurate for some languages
+- **command** - your own process with any model, see [Any other model](#any-other-model-command)
 
-Both run entirely on-device. LLM post-processing (Ollama, OpenAI and Claude) is opt-in.
+All run entirely on-device. LLM post-processing (Ollama, OpenAI and Claude) is opt-in.
 
 ## License
 
