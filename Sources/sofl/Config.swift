@@ -58,6 +58,11 @@ struct OutputConfig {
     var zellijTarget: String? = nil
 }
 
+struct CorpusConfig {
+    /// Folder for every dictation's sound and text; empty = nothing is kept.
+    var directory: String = ""
+}
+
 struct OverlayConfig {
     var enabled: Bool = true
 }
@@ -121,6 +126,7 @@ struct Config {
     var transcription = TranscriptionConfig()
     var vocabulary = VocabularyConfig()
     var output = OutputConfig()
+    var corpus = CorpusConfig()
     var overlay = OverlayConfig()
     var beep = BeepConfig()
     var postprocess = PostProcessConfig()
@@ -194,6 +200,10 @@ struct Config {
                 if let v = output["auto_paste"]?.bool { config.output.autoPaste = v }
                 if let v = output["enter_delay_ms"]?.int { config.output.enterDelayMs = max(0, v) }
                 if let v = output["zellij_target_file"]?.string { config.output.zellijTargetFile = (v as NSString).expandingTildeInPath }
+            }
+
+            if let corpus = table["corpus"]?.table {
+                if let v = corpus["directory"]?.string { config.corpus.directory = (v as NSString).expandingTildeInPath }
             }
 
             if let overlay = table["overlay"]?.table {

@@ -128,6 +128,15 @@ auto_enter = false
 zellij_target_file = "~/.local/state/cllz/dictate-target"
 ```
 
+### Keeping your dictations
+
+Off by default. With a folder set, every dictation that gets pasted is kept there as 16 kHz FLAC (lossless, about 55 MB per hour of speech) with a JSON beside it: the text, the engine and model, the timings. Good for comparing models on your own voice, or for training one on it. Nothing leaves your Mac, nothing is ever deleted, and a dictation cancelled with Escape is not kept.
+
+```toml
+[corpus]
+directory = "~/voice-corpus"
+```
+
 ### Auto-Enter delay
 
 With `auto_enter = true` souffleur pastes with Cmd+V and presses Return `enter_delay_ms` later (default 200). If the text lands but is not sent, for example in Claude Code inside Zellij, raise it:

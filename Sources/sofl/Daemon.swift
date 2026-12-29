@@ -43,6 +43,15 @@ class Daemon: @unchecked Sendable {
         }
     }
 
+    private func keep(_ audio: [Float], sampleRate: Double, entry: HotkeyEntry, backend: TranscriberBackend, decodeMs: Int, text: String,
+                      output: String? = nil, error: Error? = nil) {
+        let note = Corpus.Entry(time: ISO8601DateFormatter().string(from: Date()), key: entry.name, engine: backend.engineName,
+                                model: config.models[entry.stt]?.model ?? entry.stt, language: config.transcription.language,
+                                audioMs: Int(Double(audio.count) / sampleRate * 1000), decodeMs: decodeMs, text: text,
+                                output: output == text ? nil : output, error: error.map { "\($0)" })
+        Corpus.save(audio, sampleRate: sampleRate, entry: note, to: config.corpus.directory)
+    }
+
     private func log(_ message: String) {
         if debug { print(message) }
     }
@@ -227,6 +236,7 @@ class Daemon: @unchecked Sendable {
                 }
                 if let error = err {
                     print("Transcription error: \(error)")
+                    self.keep(audio, sampleRate: sampleRate, entry: entry, backend: backend, decodeMs: latencyMs, text: "", error: error)
                     _ = self.finishJob(job)
                     self.stateManager.transition(to: .idle)
                 } else if result.isEmpty {
@@ -261,6 +271,7 @@ class Daemon: @unchecked Sendable {
                             }
                             DispatchQueue.main.async {
                                 guard self.finishJob(job) else { return }
+                                self.keep(audio, sampleRate: sampleRate, entry: entry, backend: backend, decodeMs: latencyMs, text: result, output: finalText)
                                 var outConfig = self.config.output
                                 outConfig.autoEnter = entry.autoEnter
                         outConfig.zellijTarget = self.dictateTarget
@@ -274,6 +285,7 @@ class Daemon: @unchecked Sendable {
                         }
                     } else {
                         guard self.finishJob(job) else { return }
+                        self.keep(audio, sampleRate: sampleRate, entry: entry, backend: backend, decodeMs: latencyMs, text: result)
                         var outConfig = self.config.output
                         outConfig.autoEnter = entry.autoEnter
                         outConfig.zellijTarget = self.dictateTarget
